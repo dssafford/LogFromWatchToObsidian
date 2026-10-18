@@ -277,9 +277,12 @@ def build_bio_log(responses: dict, day: str) -> dict:
         rhr = float(s.get("lowest_heart_rate") or 0)
         in_bed = s.get("time_in_bed") or 0
         efficiency = (s.get("total_sleep_duration", 0) / in_bed * 100) if in_bed else 0.0
+        # Sleep latency (seconds from lights out to asleep); None when Oura omits it
+        latency = round(s["latency"] / 60) if s.get("latency") is not None else None
     else:
         total_h = deep_h = rem_h = hrv = rhr = 0.0
         efficiency = 0.0
+        latency = None
 
     # Steps — yesterday's completed day
     act = _pick_for_day(responses.get("daily_activity", {}).get("data", []) or [], yesterday)
@@ -303,6 +306,7 @@ def build_bio_log(responses: dict, day: str) -> dict:
     return {
         "steps": steps,
         "sleep": {"total": total_h, "deep": deep_h, "rem": rem_h, "efficiency": efficiency},
+        "latency": latency,
         "hrv": hrv,
         "rhr": rhr,
         "readiness": readiness,
@@ -360,6 +364,12 @@ def render_bio_log_table(m: dict, timestamp: str) -> str:
         f"| **Deep Sleep** | `{m['sleep']['deep']:.2f}h` | {st(m['sleep']['deep'] >= th['deep_h'])} |",
         f"| **REM Sleep** | `{m['sleep']['rem']:.2f}h` | {st(m['sleep']['rem'] >= th['rem_h'])} |",
         f"| **Efficiency** | `{eff}%` | {st(eff >= th['eff_pct'])} |",
+    ]
+    # Latency has no +/- status: short isn't simply better (under ~5 min can mean
+    # sleep debt), so the row is a plain number for the sleep app to read.
+    if m.get("latency") is not None:
+        rows.append(f"| **Latency** | `{m['latency']} min` | |")
+    rows += [
         f"| **HRV** | `{hrv} ms` | {st(hrv >= th['hrv_ms'])} |",
         f"| **RHR** | `{rhr} bpm` | {st(0 < rhr <= th['rhr_bpm'])} |",
     ]

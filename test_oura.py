@@ -26,7 +26,7 @@ RESPONSES = {
         {"day": "2026-07-23", "type": "long_sleep",       # last night -> use this
          "total_sleep_duration": 25200, "deep_sleep_duration": 3600,
          "rem_sleep_duration": 5400, "average_hrv": 45, "lowest_heart_rate": 52,
-         "time_in_bed": 28800},
+         "time_in_bed": 28800, "latency": 750},
     ]},
     "daily_activity": {"data": [
         {"day": "2026-07-22", "steps": 9000},   # yesterday -> use this
@@ -60,6 +60,7 @@ def test_build_bio_log_full():
     assert m["readiness"] == 82, m
     assert m["mindful"] == 25, m       # 15 + 10, rest & today excluded
     approx(m["sleep"]["efficiency"], 25200 / 28800 * 100)
+    assert m["latency"] == 12, m       # 750s -> 12.5 -> 12 (banker's rounding)
     print("ok test_build_bio_log_full")
 
 
@@ -77,10 +78,20 @@ def test_render_rows():
     assert "**REM Sleep** | `1.50h`" in table
     assert "**Efficiency** | `88%`" in table   # 25200/28800 -> 87.5 -> 88
     assert "**Deep Sleep** | `1.00h`" in table
+    assert "| **Latency** | `12 min` | |" in table
+    assert table.index("Efficiency") < table.index("Latency") < table.index("HRV")
     assert "Mindful" not in table              # dropped
     assert "| Metric | Value | Status |\n" in table   # 3-column
     assert "*synced 08:00" in table                   # time is now a caption
     print("ok test_render_rows")
+
+
+def test_render_omits_latency_when_absent():
+    m = oura_client.build_bio_log(RESPONSES, "2026-07-23")
+    m["latency"] = None
+    table = oura_client.render_bio_log_table(m, "08:00")
+    assert "Latency" not in table
+    print("ok test_render_omits_latency_when_absent")
 
 
 def test_render_omits_readiness_when_absent():
