@@ -279,10 +279,13 @@ def build_bio_log(responses: dict, day: str) -> dict:
         efficiency = (s.get("total_sleep_duration", 0) / in_bed * 100) if in_bed else 0.0
         # Sleep latency (seconds from lights out to asleep); None when Oura omits it
         latency = round(s["latency"] / 60) if s.get("latency") is not None else None
+        # Average breaths/min while asleep; None when Oura omits it
+        breath = round(float(s["average_breath"]), 1) if s.get("average_breath") is not None else None
     else:
         total_h = deep_h = rem_h = hrv = rhr = 0.0
         efficiency = 0.0
         latency = None
+        breath = None
 
     # Steps — yesterday's completed day
     act = _pick_for_day(responses.get("daily_activity", {}).get("data", []) or [], yesterday)
@@ -307,6 +310,7 @@ def build_bio_log(responses: dict, day: str) -> dict:
         "steps": steps,
         "sleep": {"total": total_h, "deep": deep_h, "rem": rem_h, "efficiency": efficiency},
         "latency": latency,
+        "breath": breath,
         "hrv": hrv,
         "rhr": rhr,
         "readiness": readiness,
@@ -373,6 +377,10 @@ def render_bio_log_table(m: dict, timestamp: str) -> str:
         f"| **HRV** | `{hrv} ms` | {st(hrv >= th['hrv_ms'])} |",
         f"| **RHR** | `{rhr} bpm` | {st(0 < rhr <= th['rhr_bpm'])} |",
     ]
+    # Breathing rate has no +/- status either: it only means something against the
+    # personal baseline (a rise of 1-3/min can flag illness), not against a cutoff.
+    if m.get("breath") is not None:
+        rows.append(f"| **Breathing** | `{m['breath']:.1f} /min` | |")
     if m.get("readiness") is not None:
         rows.append(f"| **Readiness** | `{m['readiness']}` | {st(m['readiness'] >= th['readiness'])} |")
 
